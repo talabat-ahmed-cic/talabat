@@ -1,0 +1,12 @@
+/* Extra rules for the Arabic pages (pages in the ar folder). They load after style.css. */
+body { font-family: Tahoma, "Segoe UI", Arial, sans-serif; line-height: 1.8; }
+.role-bar a { margin-left: 0; margin-right: 12px; }
+th, td { text-align: right; }
+.right { text-align: left; }
+.choice input { margin-right: 0; margin-left: 8px; }
+.notice { border-left: 0; border-right: 4px solid var(--main); }
+.food-item > div:last-child { text-align: left; }
+.progress > div::before { left: auto; right: 50%; margin-left: 0; margin-right: -10px; }
+.progress > div::after { left: auto; right: 50%; }
+.lang-box { margin-right: 20px; margin-left: 0; }
+@media (max-width: 700px) { .food-item > div:last-child { text-align: right; } }

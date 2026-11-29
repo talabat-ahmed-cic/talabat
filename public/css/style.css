@@ -1,0 +1,201 @@
+/* Talabat - one stylesheet for all pages */
+
+/* ---- colours and basic settings ---- */
+:root {
+  --main: #0f766e;
+  --main-dark: #0a5750;
+  --main-light: #e2f3f1;
+  --text: #222222;
+  --grey: #6f6f6f;
+  --border: #dbe2e1;
+  --page: #f6f8f8;
+  --white: #ffffff;
+  --green: #12804a;
+  --red: #c0392b;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--text);
+  background: var(--page);
+}
+
+a { color: inherit; text-decoration: none; }
+img { max-width: 100%; }
+h1, h2, h3 { margin: 0 0 10px; line-height: 1.2; }
+p { margin: 0 0 10px; }
+
+/* keeps the content in the middle of wide screens */
+.container { width: 92%; max-width: 1100px; margin: 0 auto; }
+
+/* ---- header and menu ---- */
+.site-header { background: var(--white); border-bottom: 1px solid var(--border); }
+.site-header .container {
+  display: flex; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; gap: 10px; padding: 14px 0;
+}
+.logo { font-size: 28px; font-weight: bold; color: var(--main); }
+.menu { display: flex; flex-wrap: wrap; gap: 6px; }
+.menu a { padding: 8px 12px; border-radius: 6px; font-size: 15px; }
+.menu a:hover { background: var(--main-light); }
+.menu a.current { background: var(--main); color: var(--white); }
+
+/* small bar that shows which part of the system we are in */
+.role-bar { background: #2b2b2b; color: #dddddd; font-size: 14px; padding: 6px 0; }
+.role-bar a { color: #ffffff; text-decoration: underline; margin-left: 12px; }
+
+/* ---- buttons ---- */
+.button {
+  display: inline-block; padding: 10px 20px; border: 0; border-radius: 6px;
+  background: var(--main); color: var(--white); font-size: 15px;
+  font-weight: bold; cursor: pointer;
+}
+.button:hover { background: var(--main-dark); }
+.button.grey { background: var(--white); color: var(--text); border: 1px solid var(--border); }
+.button.grey:hover { background: #f0ece6; }
+.button.red { background: var(--red); }
+.button.green { background: var(--green); }
+.button.small { padding: 6px 12px; font-size: 14px; }
+
+/* ---- page title area ---- */
+.page-title { padding: 30px 0 10px; }
+.page-title p { color: var(--grey); }
+
+/* ---- home page banner ---- */
+.banner { background-color: var(--main); background-size: cover; background-position: center; color: var(--white); padding: 50px 0; }
+.banner h1 { font-size: 38px; max-width: 560px; }
+.banner p { font-size: 18px; max-width: 520px; }
+.banner .button { background: var(--white); color: var(--main-dark); margin-top: 10px; }
+
+/* ---- cards in a grid (restaurants, steps, stats) ---- */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 20px; margin: 20px 0 40px; }
+.card { background: var(--white); border: 1px solid var(--border); border-radius: 8px; padding: 18px; }
+.card.link:hover { border-color: var(--main); }
+.restaurant-card .picture {
+  width: 100%; height: 150px; object-fit: cover; border-radius: 6px; margin-bottom: 12px;
+}
+.rating { color: #b7791f; font-weight: bold; }
+.small-text { font-size: 14px; color: var(--grey); }
+
+/* ---- sections with a coloured label ---- */
+.label {
+  display: inline-block; padding: 2px 10px; border-radius: 20px;
+  font-size: 13px; font-weight: bold; background: #eeeeee;
+}
+.label.accent { background: var(--main-light); color: var(--main-dark); }
+.label.green { background: #e3f4ea; color: var(--green); }
+.label.red { background: #fbe9e7; color: var(--red); }
+.label.blue { background: #e6eefb; color: #1f56a5; }
+
+/* ---- menu list (food items) ---- */
+.menu-section { margin-bottom: 30px; }
+.food-item {
+  display: flex; justify-content: space-between; align-items: center; gap: 14px;
+  background: var(--white); border: 1px solid var(--border);
+  padding: 14px 16px; margin-bottom: 10px; border-radius: 8px;
+}
+.food-item h3 { font-size: 17px; margin-bottom: 2px; }
+.food-item p { margin: 0; font-size: 14px; color: var(--grey); }
+.price { font-weight: bold; white-space: nowrap; }
+
+/* two columns: main content on the left, summary box on the right */
+.two-columns { display: grid; grid-template-columns: 2fr 1fr; gap: 24px; align-items: start; margin-bottom: 40px; }
+.summary-box { background: var(--white); border: 1px solid var(--border); border-radius: 8px; padding: 20px; }
+.summary-box h2 { font-size: 20px; }
+
+/* ---- tables ---- */
+.table-wrap { overflow-x: auto; background: var(--white); border: 1px solid var(--border); border-radius: 8px; margin-bottom: 30px; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--border); font-size: 15px; }
+th { background: #f4f0ea; font-size: 13px; text-transform: uppercase; color: var(--grey); }
+tr:last-child td { border-bottom: 0; }
+.total-row td { font-weight: bold; font-size: 17px; }
+.right { text-align: right; }
+
+/* ---- forms ---- */
+form.box { background: var(--white); border: 1px solid var(--border); border-radius: 8px; padding: 22px; margin-bottom: 30px; }
+.field { margin-bottom: 16px; }
+.field label { display: block; font-weight: bold; margin-bottom: 5px; font-size: 14px; }
+input[type=text], input[type=password], input[type=email], input[type=tel], input[type=number], select, textarea {
+  width: 100%; padding: 10px; border: 1px solid #cfc8bf; border-radius: 6px;
+  font-size: 15px; font-family: inherit; background: var(--white);
+}
+input:focus, select:focus, textarea:focus { outline: 2px solid var(--main); border-color: var(--main); }
+.choice { display: block; padding: 12px; border: 1px solid var(--border); border-radius: 6px; margin-bottom: 8px; cursor: pointer; }
+.choice:hover { border-color: var(--main); }
+.choice input { margin-right: 8px; }
+.row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+/* ---- order progress (tracking page) ---- */
+.progress { display: grid; grid-template-columns: repeat(5, 1fr); text-align: center; margin: 24px 0; }
+.progress div { position: relative; padding-top: 30px; font-size: 14px; color: var(--grey); }
+.progress div::before {
+  content: ""; position: absolute; top: 0; left: 50%; margin-left: -10px;
+  width: 20px; height: 20px; border-radius: 50%; background: #d9d3ca;
+}
+.progress div::after {
+  content: ""; position: absolute; top: 9px; left: 50%; width: 100%; height: 3px; background: #d9d3ca;
+}
+.progress div:last-child::after { display: none; }
+.progress div { z-index: 1; }
+.progress div::before { z-index: 2; }
+.progress .done { color: var(--text); font-weight: bold; }
+.progress .done::before, .progress .done::after { background: var(--green); }
+.progress .now { color: var(--main-dark); font-weight: bold; }
+.progress .now::before { background: var(--main); }
+
+/* list of updates */
+.updates { list-style: none; padding: 0; margin: 0; }
+.updates li { padding: 10px 0; border-bottom: 1px solid var(--border); }
+.updates li:last-child { border-bottom: 0; }
+.updates span { display: block; font-size: 13px; color: var(--grey); }
+
+/* ---- star rating (done with CSS only) ---- */
+.stars { display: flex; flex-direction: row-reverse; justify-content: flex-end; }
+.stars input { display: none; }
+.stars label { font-size: 40px; color: #d6d0c7; cursor: pointer; padding: 0 3px; }
+.stars label:hover, .stars label:hover ~ label, .stars input:checked ~ label { color: #f0a500; }
+
+/* ---- simple bar chart for the admin reports ---- */
+.bar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font-size: 14px; }
+.bar-row .name { width: 120px; }
+.bar { background: var(--main); height: 18px; border-radius: 3px; }
+.bar-row .number { font-weight: bold; }
+
+.big-number { font-size: 30px; font-weight: bold; margin: 4px 0 0; }
+
+/* message boxes */
+.notice { background: var(--main-light); border-left: 4px solid var(--main); padding: 12px 16px; border-radius: 4px; margin-bottom: 20px; }
+.notice.good { background: #e3f4ea; border-color: var(--green); }
+.notice.bad { background: #fbe9e7; border-color: var(--red); }
+
+/* ---- footer ---- */
+.site-footer { background: #2b2b2b; color: #bbbbbb; padding: 24px 0; font-size: 14px; margin-top: 40px; }
+.site-footer a { color: #ffffff; text-decoration: underline; }
+
+/* ---- phone and tablet ---- */
+@media (max-width: 800px) {
+  .two-columns { grid-template-columns: 1fr; }
+  .banner h1 { font-size: 30px; }
+  .row-2 { grid-template-columns: 1fr; }
+  .food-item { flex-direction: column; align-items: flex-start; }
+  .progress { font-size: 12px; }
+  .bar-row .name { width: 90px; }
+}
+
+/* food photo next to each dish */
+.food-item { justify-content: flex-start; }
+.food-photo { width: 90px; height: 70px; object-fit: cover; border-radius: 6px; }
+.food-text { flex: 1; }
+.food-item > div:last-child { text-align: right; }
+.food-item > div:last-child .price { display: block; margin-bottom: 6px; }
+@media (max-width: 800px) {
+  .food-item { flex-direction: row; flex-wrap: wrap; }
+  .food-item > div:last-child { text-align: left; width: 100%; }
+}
+.lang-box { margin-left: 20px; }
