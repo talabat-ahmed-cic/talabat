@@ -3,7 +3,11 @@ const db = require('./db');
 const { hashPassword } = require('./auth');
 
 async function seed() {
-  if ((await db.query('SELECT COUNT(*) AS n FROM Users'))[0].n > 0) return;
+  if ((await db.query('SELECT COUNT(*) AS n FROM Users'))[0].n > 0) {
+    // the admin password always follows the ADMIN_PASSWORD setting, so it can be changed later without touching the data
+    if (process.env.ADMIN_PASSWORD) await db.query('UPDATE Users SET password=$1 WHERE userID=4', [hashPassword(process.env.ADMIN_PASSWORD)]);
+    return;
+  }
   const pw = hashPassword('demo1234');
   const adminPw = hashPassword(process.env.ADMIN_PASSWORD || 'demo1234');
   const U = (id, name, email, p) => db.query('INSERT INTO Users VALUES ($1,$2,$3,$4)', [id, name, email, p || pw]);
