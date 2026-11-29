@@ -39,13 +39,14 @@ CREATE TABLE DeliveryDrivers (
 CREATE TABLE Restaurants (
     restaurantID INT PRIMARY KEY,
     name NVARCHAR(100) NOT NULL, nameAr NVARCHAR(100) NOT NULL,
-    type NVARCHAR(40) NOT NULL,  typeAr NVARCHAR(40) NOT NULL,        -- Pizza, Supermarket, Pharmacy ...
+    type NVARCHAR(40) NOT NULL,  typeAr NVARCHAR(40) NOT NULL,        -- Pizza, Burgers, Shawarma ...
     location NVARCHAR(150) NOT NULL, locationAr NVARCHAR(150) NOT NULL,
     deliveryFee DECIMAL(8,2) NOT NULL, image VARCHAR(40) NOT NULL,
     ownerID INT NULL REFERENCES Users(userID),                         -- the user who manages the restaurant
     approved BIT NOT NULL DEFAULT 1                                    -- new restaurants wait for the admin to approve them
 );
-CREATE TABLE Menus (menuID INT PRIMARY KEY, restaurantID INT NOT NULL REFERENCES Restaurants(restaurantID), lastUpdated   -- Restaurant 1 : 1..* Menu DATE NOT NULL);
+-- Restaurant 1 : 1..* Menu
+CREATE TABLE Menus (menuID INT PRIMARY KEY, restaurantID INT NOT NULL REFERENCES Restaurants(restaurantID), lastUpdated DATE NOT NULL);
 CREATE TABLE MenuItems (
     itemID INT PRIMARY KEY, menuID INT NOT NULL REFERENCES Menus(menuID),
     name NVARCHAR(100) NOT NULL, nameAr NVARCHAR(100) NOT NULL,
