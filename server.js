@@ -112,7 +112,8 @@ async function handle(req, res) {
         const pending = (await db.query('SELECT 1 AS x FROM DeliveryDrivers WHERE userID=$1 AND approved=FALSE', [id])).length;
         (failures[ip] = failures[ip] || []).push(Date.now());
         if (pending) return send(res, 403, loginPage(c, lowerArea, { demo, error: T('Your driver account is waiting for admin approval.', 'حساب السائق بتاعك في انتظار موافقة المسؤول.') }));
-        return send(res, 403, loginPage(c, lowerArea, { demo, error: T('This account has no access to this area.', 'الحساب ده ملوش صلاحية على الصفحة دي.') }));
+        const where = { CUSTOMER: ['the customer page (main login)', 'صفحة العميل (تسجيل الدخول الرئيسي)'], RESTAURANT: ['the restaurant portal: /restaurant/login', 'بوابة المطعم: /restaurant/login'], DRIVER: ['the driver portal: /driver/login', 'بوابة السائق: /driver/login'], ADMIN: ['the admin portal: /admin/login', 'بوابة الأدمن: /admin/login'] }[role] || ['another portal', 'بوابة تانية'];
+        return send(res, 403, loginPage(c, lowerArea, { demo, error: T('This ID belongs to ' + where[0] + '. Please log in there.', 'رقم المستخدم ده تابع ل' + where[1] + '. ادخل من هناك.') }));
       }
       (failures[ip] = failures[ip] || []).push(Date.now());
       return send(res, 401, loginPage(c, lowerArea, { demo, uid: body.uid, error: T('Wrong User ID or password.', 'رقم المستخدم أو كلمة المرور غلط.') }));
