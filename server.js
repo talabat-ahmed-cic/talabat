@@ -244,6 +244,8 @@ async function handle(req, res) {
         // Visa is a demo: only the last 4 digits are kept, the full number is thrown away here
         const digits = String(body.card || '').replace(/\D/g, '');
         if (method === 'CARD' && (digits.length < 13 || digits.length > 19)) return page({ title: T('Checkout', 'إتمام الطلب'), active: 'cart', notice: { bad: true, text: T('Enter a card number for the demo (13 to 19 digits). Do not use a real card.', 'اكتب رقم كارت تجريبي (من 13 لـ 19 رقم). متستخدمش كارت حقيقي.') }, body: `<a class="button" href="${L('/checkout')}">${T('Back', 'رجوع')}</a>` });
+        // demo "payment result": a card ending in 0002 is declined, anything else succeeds (flow: Payment Result success / failure)
+        if (method === 'CARD' && digits.endsWith('0002')) return page({ title: T('Checkout', 'إتمام الطلب'), active: 'cart', notice: { bad: true, text: T('Payment failed: the card was declined. No order was placed. Try another card or choose cash.', 'فشل الدفع: الكارت اترفض. الطلب ما اتقدمش. جرّب كارت تاني أو اختار كاش.') }, body: `<a class="button" href="${L('/checkout')}">${T('Back to checkout', 'رجوع للدفع')}</a>` });
         const last4 = method === 'CARD' ? digits.slice(-4) : null;
         const bad = rows.find((r) => !r.availability);
         if (!address || bad) return page({ title: T('Checkout', 'إتمام الطلب'), active: 'cart', notice: { bad: true, text: bad ? T('An item in your cart is no longer available.', 'صنف في السلة مبقاش متاح.') : T('Please enter a delivery address.', 'من فضلك اكتب عنوان التوصيل.') }, body: summary });
@@ -342,7 +344,7 @@ async function handle(req, res) {
       const msg = { PLACED: T('Waiting for the restaurant to accept your order.', 'في انتظار قبول المطعم لطلبك.'), CONFIRMED: T('The restaurant accepted your order.', 'المطعم قبل طلبك.'), PREPARING: T('The restaurant is preparing your order.', 'المطعم بيحضّر طلبك.'), OUT_FOR_DELIVERY: T('Your driver is on the way.', 'السائق في الطريق ليك.'), DELIVERED: T('Your order was delivered. Enjoy!', 'تم توصيل طلبك. بالهنا!'), CANCELLED: T('This order was cancelled.', 'الطلب ده اتلغى.') }[o.status];
       const items = await db.query('SELECT oi.quantity, oi.unitPrice, mi.name, mi.nameAr FROM OrderItems oi JOIN MenuItems mi ON mi.itemID=oi.itemID WHERE oi.orderID=$1', [id]);
       return page({ title: T('Order', 'الطلب') + ' #' + id, sub: c.pick(o, 'name', 'namear') + ' - ' + T('Total', 'الإجمالي') + ' ' + c.egp(o.total), active: 'orders',
-        notice: url.searchParams.get('new') ? { text: T('Thank you! Your order was placed.', 'شكراً! تم تقديم طلبك.') } : url.searchParams.get('rated') ? { text: T('Thanks for your review.', 'شكراً على تقييمك.') } : null,
+        notice: url.searchParams.get('new') ? { text: T('Payment successful. Your order was placed. Thank you!', 'تم الدفع بنجاح. تم تقديم طلبك. شكراً!') } : url.searchParams.get('rated') ? { text: T('Thanks for your review.', 'شكراً على تقييمك.') } : null,
         body: `<p class="small-text">${T('Use case: Track Order', 'حالة الاستخدام: تتبع الطلب')}</p><div class="card">${strip}<p><b>${msg}</b></p>
           ${d && d.drivername && o.status !== 'CANCELLED' ? `<p>${T('Driver', 'السائق')}: <b>${esc(d.drivername)}</b></p>` : ''}
           <p class="small-text">${T('Delivery address', 'عنوان التوصيل')}: ${esc(d ? d.address : '')} &nbsp; | &nbsp; ${T('Payment', 'الدفع')}: ${pay.method === 'CARD' ? T('Visa ending ', 'فيزا تنتهي بـ ') + esc(pay.cardlast4) : T('Cash on delivery', 'كاش عند الاستلام')} - ${c.status(pay.status)}</p>
@@ -376,22 +378,23 @@ async function handle(req, res) {
       return redirect(res, L('/restaurant'));
     }
     if (sub === '/menu/toggle' && req.method === 'POST') {
-      await db.query('UPDATE MenuItems SET availability = NOT availability WHERE itemID=$1 AND menuID=$2', [Number(body.item), r.restaurantid]);
+      await db.query('UPDATE MenuItems SET availability = NOT availability WHERE itemID=$1 AND menuID IN (SELECT menuID FROM Menus WHERE restaurantID=$2)', [Number(body.item), r.restaurantid]);
       return redirect(res, L('/restaurant/menu'));
     }
     if (sub === '/menu/price' && req.method === 'POST') {
       const price = Number(body.price);
-      if (price > 0 && price < 100000) await db.query('UPDATE MenuItems SET price=$3 WHERE itemID=$1 AND menuID=$2', [Number(body.item), r.restaurantid, price]);
-      await db.query('UPDATE Menus SET lastUpdated=$2 WHERE menuID=$1', [r.restaurantid, nowCairo()]);
+      if (price > 0 && price < 100000) await db.query('UPDATE MenuItems SET price=$3 WHERE itemID=$1 AND menuID IN (SELECT menuID FROM Menus WHERE restaurantID=$2)', [Number(body.item), r.restaurantid, price]);
+      await db.query('UPDATE Menus SET lastUpdated=$2 WHERE restaurantID=$1', [r.restaurantid, nowCairo()]);
       return redirect(res, L('/restaurant/menu'));
     }
     if (sub === '/menu/add' && req.method === 'POST') {
       const price = Number(body.price), name = (body.name || '').trim().slice(0, 100);
-      if (name && price > 0 && price < 100000) await db.query("INSERT INTO MenuItems VALUES (nextval('item_seq'),$1,$2,$3,$4,TRUE)", [r.restaurantid, name, (body.nameAr || name).trim().slice(0, 100), price]);
+      const menu = (await db.query('SELECT MIN(menuID) AS id FROM Menus WHERE restaurantID=$1', [r.restaurantid]))[0];
+      if (name && price > 0 && price < 100000) await db.query("INSERT INTO MenuItems VALUES (nextval('item_seq'),$1,$2,$3,$4,TRUE)", [menu.id, name, (body.nameAr || name).trim().slice(0, 100), price]);
       return redirect(res, L('/restaurant/menu'));
     }
     if (sub === '/menu') {
-      const items = await db.query('SELECT mi.* FROM MenuItems mi WHERE mi.menuID=$1 ORDER BY itemID', [r.restaurantid]);
+      const items = await db.query('SELECT mi.* FROM MenuItems mi JOIN Menus mn ON mn.menuID=mi.menuID WHERE mn.restaurantID=$1 ORDER BY mi.itemID', [r.restaurantid]);
       return page({ title: T('Menu', 'المنيو') + ' - ' + c.pick(r, 'name', 'namear'), active: 'menu', body: `<p class="small-text">${T('Use case: Manage Menu', 'حالة الاستخدام: إدارة المنيو')}</p><div class="table-wrap"><table><tr><th>${T('Item', 'الصنف')}</th><th>${T('Price', 'السعر')}</th><th>${T('Available', 'متاح')}</th></tr>` +
         items.map((i) => `<tr><td>${esc(c.pick(i, 'name', 'namear'))}</td><td><form method="post" action="${L('/restaurant/menu/price')}"><input type="hidden" name="item" value="${i.itemid}"><input type="number" step="1" min="1" name="price" value="${Number(i.price)}" style="width:90px"> <button class="button small grey">${T('Save', 'حفظ')}</button></form></td>
           <td><form method="post" action="${L('/restaurant/menu/toggle')}"><input type="hidden" name="item" value="${i.itemid}"><button class="button small ${i.availability ? 'green' : 'red'}">${i.availability ? T('Yes (tap to hide)', 'متاح (اضغط للإخفاء)') : T('No (tap to show)', 'غير متاح (اضغط للإظهار)')}</button></form></td></tr>`).join('') + `</table></div>

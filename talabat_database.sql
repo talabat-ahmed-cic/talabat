@@ -44,7 +44,7 @@ CREATE TABLE Restaurants (
     deliveryFee DECIMAL(8,2) NOT NULL, image VARCHAR(40) NOT NULL,
     ownerID INT NULL REFERENCES Users(userID)                          -- the user who manages the restaurant
 );
-CREATE TABLE Menus (menuID INT PRIMARY KEY, restaurantID INT NOT NULL UNIQUE REFERENCES Restaurants(restaurantID), lastUpdated DATE NOT NULL);
+CREATE TABLE Menus (menuID INT PRIMARY KEY, restaurantID INT NOT NULL REFERENCES Restaurants(restaurantID), lastUpdated   -- Restaurant 1 : 1..* Menu DATE NOT NULL);
 CREATE TABLE MenuItems (
     itemID INT PRIMARY KEY, menuID INT NOT NULL REFERENCES Menus(menuID),
     name NVARCHAR(100) NOT NULL, nameAr NVARCHAR(100) NOT NULL,
@@ -74,7 +74,7 @@ CREATE TABLE Payments (
     cardLast4 VARCHAR(4) NULL                                                      -- only the last 4 digits, never the full number or CVV
 );
 CREATE TABLE Deliveries (
-    deliveryID INT IDENTITY(1,1) PRIMARY KEY, orderID INT NOT NULL UNIQUE REFERENCES Orders(orderID),
+    deliveryID INT IDENTITY(1,1) PRIMARY KEY, orderID INT NOT NULL UNIQUE REFERENCES Orders(orderID),   -- Order 1 : 0..1 Delivery
     driverID INT NULL REFERENCES DeliveryDrivers(userID), address NVARCHAR(200) NOT NULL,
     deliveryStatus VARCHAR(20) NOT NULL DEFAULT 'WAITING',   -- WAITING, READY, ACCEPTED, ON_THE_WAY, DELIVERED
     acceptedAt DATETIME NULL, pickedUpAt DATETIME NULL, deliveredAt DATETIME NULL
