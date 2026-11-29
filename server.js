@@ -30,7 +30,7 @@ function readBody(req) {
 async function roleOf(uid) {
   if ((await db.query('SELECT 1 AS x FROM Admins WHERE userID=$1', [uid])).length) return 'ADMIN';
   if ((await db.query('SELECT 1 AS x FROM DeliveryDrivers WHERE userID=$1 AND approved=TRUE', [uid])).length) return 'DRIVER';
-  if ((await db.query('SELECT 1 AS x FROM Restaurants WHERE ownerID=$1', [uid])).length) return 'RESTAURANT';
+  if ((await db.query('SELECT 1 AS x FROM Restaurants WHERE ownerID=$1 AND approved=TRUE', [uid])).length) return 'RESTAURANT';
   if ((await db.query('SELECT 1 AS x FROM Customers WHERE userID=$1', [uid])).length) return 'CUSTOMER';
   return null;
 }
@@ -118,9 +118,9 @@ async function handle(req, res) {
           const next = body.next && body.next.startsWith('/') && !body.next.startsWith('//') && !body.next.startsWith('/ar') && (base ? body.next.startsWith(base) : !/^\/(restaurant|driver|admin)/.test(body.next)) ? body.next : L(base || '/');
           return redirect(res, next, cookieStr(COOKIE[role], makeSession(id), secure, 8 * 3600));
         }
-        const pending = (await db.query('SELECT 1 AS x FROM DeliveryDrivers WHERE userID=$1 AND approved=FALSE', [id])).length;
+        const pending = (await db.query('SELECT 1 AS x FROM DeliveryDrivers WHERE userID=$1 AND approved=FALSE UNION SELECT 1 AS x FROM Restaurants WHERE ownerID=$1 AND approved=FALSE', [id])).length;
         (failures[ip] = failures[ip] || []).push(Date.now());
-        if (pending) return send(res, 403, loginPage(c, 'customer', { demo, error: T('Your driver account is waiting for admin approval.', 'حساب السائق بتاعك في انتظار موافقة المسؤول.') }));
+        if (pending) return send(res, 403, loginPage(c, 'customer', { demo, error: T('Your account is waiting for admin approval.', 'حسابك في انتظار موافقة المسؤول.') }));
         return send(res, 403, loginPage(c, 'customer', { demo, error: T('This account has no access.', 'الحساب ده ملوش صلاحية.') }));
       }
       (failures[ip] = failures[ip] || []).push(Date.now());
@@ -129,6 +129,33 @@ async function handle(req, res) {
     return send(res, 200, loginPage(c, 'customer', { demo, next: url.searchParams.get('next') }));
   }
   if (sub === '/logout' && req.method === 'POST') return redirect(res, L(area === 'CUSTOMER' ? '/' : '/login'), cookieStr(COOKIE[area], '', secure, 0));
+
+  // restaurant sign-up (public). The admin must approve it before the restaurant is shown to customers.
+  if (area === 'RESTAURANT' && sub === '/register') {
+    const TYPES = [['Restaurant', 'مطعم', 'burger'], ['Fast food', 'وجبات سريعة', 'burger'], ['Pizza', 'بيتزا', 'pizza'], ['Chicken', 'فراخ', 'chicken'], ['Egyptian food', 'أكل مصري', 'koshari'], ['Shawarma', 'شاورما', 'shawarma'], ['Supermarket', 'سوبر ماركت', 'market'], ['Pharmacy', 'صيدلية', 'pharmacy']];
+    const form = (err, b) => send(res, 200, layout(c, { area: 'restaurant', title: T('Restaurant sign-up', 'تسجيل مطعم'), notice: err ? { bad: true, text: esc(err) } : null, body: `<p class="small-text">${T('Use case: Register (restaurant owner)', 'حالة الاستخدام: تسجيل (صاحب مطعم)')}</p>
+      <form class="box" method="post" action="${L('/restaurant/register')}" style="max-width:480px">
+        <div class="field"><label>${T('Owner name', 'اسم صاحب المطعم')}</label><input type="text" name="owner" required value="${esc(b.owner)}"></div>
+        <div class="field"><label>${T('Restaurant or brand name', 'اسم المطعم أو البراند')}</label><input type="text" name="name" required value="${esc(b.name)}"></div>
+        <div class="field"><label>${T('Name in Arabic (optional)', 'الاسم بالعربي (اختياري)')}</label><input type="text" name="nameAr" value="${esc(b.nameAr)}"></div>
+        <div class="field"><label>${T('Type', 'النوع')}</label><select name="type">${TYPES.map((x, i) => `<option value="${i}"${String(b.type) === String(i) ? ' selected' : ''}>${T(x[0], x[1])}</option>`).join('')}</select></div>
+        <div class="field"><label>${T('Area / address', 'المنطقة / العنوان')}</label><input type="text" name="location" required value="${esc(b.location)}"></div>
+        <div class="field"><label>${T('Delivery fee (EGP)', 'رسوم التوصيل (جنيه)')}</label><input type="number" name="fee" min="0" max="500" value="${esc(b.fee || '20')}" required></div>
+        <div class="field"><label>${T('Password (at least 6 characters)', 'كلمة المرور (6 حروف على الأقل)')}</label><input type="password" name="pw" required minlength="6"></div>
+        <button class="button" type="submit">${T('Sign up', 'سجّل')}</button></form>` }));
+    if (req.method !== 'POST') return form(null, {});
+    const b = body, tp = TYPES[Number(b.type)], fee = Number(b.fee);
+    if (!b.owner || !b.name || !b.location || !tp || !(fee >= 0 && fee <= 500) || (b.pw || '').length < 6) return form(T('Please fill every field (password at least 6 characters).', 'من فضلك املأ كل الخانات (كلمة المرور 6 حروف على الأقل).'), b);
+    const id = await db.transaction(async (q) => {
+      const n = (await q("SELECT nextval('user_seq') AS n"))[0].n, rid = (await q("SELECT nextval('restaurant_seq') AS n"))[0].n, mid = (await q("SELECT nextval('menu_seq') AS n"))[0].n;
+      const loc = b.location.trim().slice(0, 150), nm = b.name.trim().slice(0, 100);
+      await q('INSERT INTO Users VALUES ($1,$2,NULL,$3)', [n, b.owner.trim().slice(0, 100), hashPassword(b.pw)]);
+      await q('INSERT INTO Restaurants VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,FALSE)', [rid, nm, (b.nameAr || nm).trim().slice(0, 100), tp[0], tp[1], loc, loc, fee, tp[2], n]);
+      await q("INSERT INTO Menus VALUES ($1,$2,$3)", [mid, rid, nowCairo()]);
+      return n;
+    });
+    return send(res, 200, layout(c, { area: 'restaurant', title: T('Thank you!', 'شكراً!'), body: `<div class="notice good">${T('Your restaurant was registered. Your User ID is', 'تم تسجيل مطعمك. رقم المستخدم بتاعك')} <b>${id}</b>. ${T('The admin must approve it before customers can see it. After that, log in and add your menu.', 'لازم المسؤول يوافق عليه قبل ما العملاء يشوفوه. بعد كده ادخل وضيف المنيو بتاعك.')}</div><a class="button" href="${L('/login')}">${T('Go to login', 'اذهب للدخول')}</a>` }));
+  }
 
   // driver sign-up (public): name, phone, national ID. The admin must approve before the driver can log in.
   if (area === 'DRIVER' && sub === '/register') {
@@ -167,7 +194,7 @@ async function handle(req, res) {
     // ----- home: browse stores (use case: Browse Restaurants) -----
     if (sub === '/' && req.method === 'GET') {
       const type = url.searchParams.get('type') || '', q = (url.searchParams.get('q') || '').toLowerCase();
-      const all = await db.query('SELECT * FROM Restaurants ORDER BY restaurantID');
+      const all = await db.query('SELECT * FROM Restaurants WHERE approved=TRUE ORDER BY restaurantID');
       const rates = await db.query('SELECT o.restaurantID, AVG(v.rating) AS rating FROM Reviews v JOIN Orders o ON o.orderID=v.orderID GROUP BY o.restaurantID');
       all.forEach((r) => { const x = rates.find((y) => y.restaurantid === r.restaurantid); r.rating = x ? x.rating : null; });
       const types = [...new Map(all.map((r) => [r.type, c.pick(r, 'type', 'typear')])).entries()];
@@ -194,7 +221,7 @@ async function handle(req, res) {
     // ----- one store with its menu (use case: Add Items to Cart) -----
     let m;
     if ((m = /^\/store\/(\d+)$/.exec(sub))) {
-      const r = (await db.query('SELECT * FROM Restaurants WHERE restaurantID=$1', [Number(m[1])]))[0];
+      const r = (await db.query('SELECT * FROM Restaurants WHERE restaurantID=$1 AND approved=TRUE', [Number(m[1])]))[0];
       if (!r) return send(res, 404, layout(c, { area: 'customer', title: T('Not found', 'غير موجود'), body: '' }));
       const items = await db.query('SELECT mi.* FROM MenuItems mi JOIN Menus mn ON mn.menuID=mi.menuID WHERE mn.restaurantID=$1 ORDER BY itemID', [r.restaurantid]);
       const added = url.searchParams.get('added');
@@ -491,6 +518,14 @@ async function handle(req, res) {
       await db.query('UPDATE DeliveryDrivers SET approved=TRUE WHERE userID=$1', [Number(am[1])]);
       return redirect(res, L('/admin'));
     }
+    if ((am = /^\/restaurant\/(\d+)\/approve$/.exec(sub)) && req.method === 'POST') {
+      await db.query('UPDATE Restaurants SET approved=TRUE WHERE restaurantID=$1', [Number(am[1])]);
+      return redirect(res, L('/admin'));
+    }
+    if ((am = /^\/restaurant\/(\d+)\/approve$/.exec(sub)) && req.method === 'POST') {
+      await db.query('UPDATE Restaurants SET approved=TRUE WHERE restaurantID=$1', [Number(am[1])]);
+      return redirect(res, L('/admin'));
+    }
     if (sub === '/reports') {
       const per = await db.query("SELECT r.name, r.nameAr, COUNT(o.orderID) AS orders, COALESCE(SUM(o.total),0) AS revenue FROM Restaurants r LEFT JOIN Orders o ON o.restaurantID=r.restaurantID AND o.status<>'CANCELLED' GROUP BY r.restaurantID, r.name, r.nameAr ORDER BY r.restaurantID");
       const st = await db.query('SELECT status, COUNT(*) AS n FROM Orders GROUP BY status ORDER BY status');
@@ -512,7 +547,7 @@ async function handle(req, res) {
         drivers.map((d) => `<tr><td>${d.userid}</td><td>${esc(d.name)}</td><td>${esc(d.phone)}</td><td>${esc(d.nationalid)}</td><td>${c.vehicle(d.vehicletype)}</td><td>${d.approved ? `<span class="label green">${T('Approved', 'موافَق عليه')}</span>` : `<form method="post" action="${L('/admin/driver/' + d.userid + '/approve')}"><button class="button small green">${T('Approve', 'موافقة')}</button></form>`}</td></tr>`).join('') + '</table></div>';
       return page({ title: T('Manage users and restaurants', 'إدارة المستخدمين والمطاعم'), sub: T('Use case: Manage Users & Restaurants', 'حالة الاستخدام: إدارة المستخدمين والمطاعم'), active: 'users', body: `
         <h2>${T('Users', 'المستخدمون')} (${users.length})</h2><div class="table-wrap"><table><tr><th>ID</th><th>${T('Name', 'الاسم')}</th><th>${T('Email', 'البريد')}</th><th>${T('Role', 'الدور')}</th></tr>${users.map((u) => `<tr><td>${u.userid}</td><td>${esc(u.name)}</td><td>${esc(u.email || '-')}</td><td>${roleName[u.role]}</td></tr>`).join('')}</table></div>
-        <h2 style="margin-top:24px">${T('Stores', 'المتاجر')} (${rests.length})</h2><div class="table-wrap"><table><tr><th>ID</th><th>${T('Name', 'الاسم')}</th><th>${T('Type', 'النوع')}</th><th>${T('Location', 'المكان')}</th><th>${T('Owner (user)', 'المسؤول (مستخدم)')}</th></tr>${rests.map((r) => `<tr><td>${r.restaurantid}</td><td>${esc(c.pick(r, 'name', 'namear'))}</td><td>${esc(c.pick(r, 'type', 'typear'))}</td><td>${esc(c.pick(r, 'location', 'locationar'))}</td><td>${esc(r.owner)}</td></tr>`).join('')}</table></div>${drvHtml}` });
+        <h2 style="margin-top:24px">${T('Stores', 'المتاجر')} (${rests.length})</h2><div class="table-wrap"><table><tr><th>ID</th><th>${T('Name', 'الاسم')}</th><th>${T('Type', 'النوع')}</th><th>${T('Location', 'المكان')}</th><th>${T('Owner (user)', 'المسؤول (مستخدم)')}</th><th></th></tr>${rests.map((r) => `<tr><td>${r.restaurantid}</td><td>${esc(c.pick(r, 'name', 'namear'))}</td><td>${esc(c.pick(r, 'type', 'typear'))}</td><td>${esc(c.pick(r, 'location', 'locationar'))}</td><td>${esc(r.owner)}</td><td>${r.approved ? `<span class="label green">${T('Approved', 'موافَق عليه')}</span>` : `<form method="post" action="${L('/admin/restaurant/' + r.restaurantid + '/approve')}"><button class="button small green">${T('Approve', 'موافقة')}</button></form>`}</td></tr>`).join('')}</table></div>${drvHtml}` });
     }
     return send(res, 404, layout(c, { area: 'admin', title: T('Page not found', 'الصفحة مش موجودة'), body: '' }));
   }

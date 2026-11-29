@@ -88,7 +88,7 @@ function loginPage(c, area, o) {
   <div class="field"><label for="uid">${T('User ID', 'رقم المستخدم')}</label><input type="number" id="uid" name="uid" required value="${esc(o.uid || '')}"></div>
   <div class="field"><label for="pw">${T('Password', 'كلمة المرور')}</label><input type="password" id="pw" name="pw" required></div>
   <button class="button" type="submit">${T('Login', 'دخول')}</button>
-  <p class="small-text" style="margin-top:12px">${T('New here?', 'جديد هنا؟')} <a href="${L('/register')}"><u>${T('Register', 'سجّل حساب')}</u></a> &nbsp;|&nbsp; ${T('New driver?', 'سائق جديد؟')} <a href="${L('/driver/register')}"><u>${T('Sign up', 'سجّل')}</u></a></p>
+  <p class="small-text" style="margin-top:12px">${T('New here?', 'جديد هنا؟')} <a href="${L('/register')}"><u>${T('Register', 'سجّل حساب')}</u></a> &nbsp;|&nbsp; ${T('New driver?', 'سائق جديد؟')} <a href="${L('/driver/register')}"><u>${T('Sign up', 'سجّل')}</u></a> &nbsp;|&nbsp; ${T('Restaurant owner?', 'صاحب مطعم؟')} <a href="${L('/restaurant/register')}"><u>${T('Sign up', 'سجّل')}</u></a></p>
 </form>`;
   return layout(c, { area, title: titles[area], body, notice: o.error ? { bad: true, text: esc(o.error) } : null, active: 'login' });
 }
