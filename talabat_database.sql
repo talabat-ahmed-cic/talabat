@@ -79,6 +79,7 @@ CREATE TABLE Deliveries (
     deliveryID INT IDENTITY(1,1) PRIMARY KEY, orderID INT NOT NULL UNIQUE REFERENCES Orders(orderID),   -- Order 1 : 0..1 Delivery
     driverID INT NULL REFERENCES DeliveryDrivers(userID), address NVARCHAR(200) NOT NULL,
     deliveryStatus VARCHAR(20) NOT NULL DEFAULT 'WAITING',   -- WAITING, READY, ACCEPTED, ON_THE_WAY, DELIVERED
+    currentLocation VARCHAR(20) NULL,   -- set by the driver: AT_RESTAURANT, LEFT_RESTAURANT, NEAR_YOU, ARRIVED
     acceptedAt DATETIME NULL, pickedUpAt DATETIME NULL, deliveredAt DATETIME NULL
 );
 CREATE TABLE Reviews (

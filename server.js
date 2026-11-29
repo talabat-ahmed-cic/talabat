@@ -56,6 +56,9 @@ const failures = {}; // sign-in attempts per address (simple protection against 
 function tooMany(ip) { const f = failures[ip] || []; return f.filter((t) => Date.now() - t < 600000).length >= 10; }
 
 // ---------- the server ----------
+// where the driver says he is (stored as a code in Deliveries.currentLocation, shown in English or Arabic)
+const LOCATIONS = [['AT_RESTAURANT', 'At the restaurant', 'عند المطعم'], ['LEFT_RESTAURANT', 'Left the restaurant', 'خرجت من المطعم'], ['NEAR_YOU', 'Near your street', 'قريب من شارعك'], ['ARRIVED', 'Arrived at your door', 'وصلت قدام بيتك']];
+
 async function handle(req, res) {
   const url = new URL(req.url, 'http://x');
   let p = decodeURIComponent(url.pathname).replace(/\/+$/, '') || '/';
@@ -385,6 +388,7 @@ async function handle(req, res) {
         notice: url.searchParams.get('new') ? { text: T('Payment successful. Your order was placed. Thank you!', 'تم الدفع بنجاح. تم تقديم طلبك. شكراً!') } : url.searchParams.get('cancelled') ? { text: T('Refund confirmation: your order was cancelled and the payment status is now Refunded (if you paid by Visa). Amount: ', 'تأكيد الاسترداد: تم إلغاء طلبك وحالة الدفع بقت مُسترد (لو دفعت بالفيزا). المبلغ: ') + c.egp(o.total) } : url.searchParams.get('rated') ? { text: T('Thanks for your review.', 'شكراً على تقييمك.') } : null,
         body: `<p class="small-text">${T('Use case: Track Order', 'حالة الاستخدام: تتبع الطلب')}</p><div class="card">${strip}<p><b>${msg}</b></p>
           ${o.status !== 'CANCELLED' ? `<p>${T('Driver status', 'حالة السائق')}: <b>${({ ACCEPTED: T('Driver accepted, heading to the restaurant', 'السائق قبل الطلب وفي طريقه للمطعم'), ON_THE_WAY: T('Driver is on the way to you', 'السائق في الطريق ليك'), DELIVERED: T('Delivered', 'تم التوصيل') })[d && d.deliverystatus] || T('Waiting for a driver', 'في انتظار سائق')}</b></p>` : ''}
+          ${d && d.currentlocation && ['ACCEPTED', 'ON_THE_WAY'].includes(d.deliverystatus) && o.status !== 'CANCELLED' ? `<p>${T('Driver location', 'مكان السائق')}: <b>${(() => { const x = LOCATIONS.find((l) => l[0] === d.currentlocation); return x ? T(x[1], x[2]) : ''; })()}</b></p>` : ''}
           ${d && d.drivername && o.status !== 'CANCELLED' ? `<p>${T('Driver', 'السائق')}: <b>${esc(d.drivername)}</b></p>` : ''}
           <p class="small-text">${T('Delivery address', 'عنوان التوصيل')}: ${esc(d ? d.address : '')} &nbsp; | &nbsp; ${T('Payment', 'الدفع')}: ${pay.method === 'CARD' ? T('Visa ending ', 'فيزا تنتهي بـ ') + esc(pay.cardlast4) : T('Cash on delivery', 'كاش عند الاستلام')} - ${c.status(pay.status)}</p>
           ${o.status === 'PLACED' ? `<a class="button red small" href="${L('/order/' + id + '/cancel')}">${T('Cancel order', 'إلغاء الطلب')}</a>` : ''}
@@ -472,6 +476,11 @@ async function handle(req, res) {
   // =================== DRIVER PORTAL ===================
   async function driverRoutes() {
     let m;
+    if ((m = /^\/delivery\/(\d+)\/location$/.exec(sub)) && req.method === 'POST') { // use case: Driver Location
+      const loc = LOCATIONS.find((x) => x[0] === body.location);
+      if (loc) await db.query("UPDATE Deliveries SET currentLocation=$3 WHERE orderID=$1 AND driverID=$2 AND deliveryStatus IN ('ACCEPTED','ON_THE_WAY')", [Number(m[1]), user.userid, loc[0]]);
+      return redirect(res, L('/driver'));
+    }
     if ((m = /^\/delivery\/(\d+)\/(accept|pickup|deliver)$/.exec(sub)) && req.method === 'POST') {
       const id = Number(m[1]), now = nowCairo(), act = m[2];
       await db.transaction(async (q) => {
@@ -495,20 +504,21 @@ async function handle(req, res) {
       return redirect(res, L('/driver'));
     }
     if (sub === '/') {
-      const sel = `SELECT d.orderID, d.deliveryStatus, d.address, d.driverID, o.total, o.orderDate, r.name, r.nameAr, r.location, r.locationAr, u.name AS customer, c.phone, p.method, p.status AS paystatus
+      const sel = `SELECT d.orderID, d.deliveryStatus, d.currentLocation, d.address, d.driverID, o.total, o.orderDate, r.name, r.nameAr, r.location, r.locationAr, u.name AS customer, c.phone, p.method, p.status AS paystatus
         FROM Deliveries d JOIN Orders o ON o.orderID=d.orderID JOIN Restaurants r ON r.restaurantID=o.restaurantID JOIN Users u ON u.userID=o.customerID JOIN Customers c ON c.userID=o.customerID JOIN Payments p ON p.orderID=o.orderID `;
       const open = await db.query(sel + "WHERE d.deliveryStatus='READY' AND d.driverID IS NULL ORDER BY d.orderID", []);
       const mine = await db.query(sel + "WHERE d.driverID=$1 AND d.deliveryStatus IN ('ACCEPTED','ON_THE_WAY') ORDER BY d.orderID", [user.userid]);
       const done = await db.query(sel + "WHERE d.driverID=$1 AND d.deliveryStatus='DELIVERED' ORDER BY d.orderID DESC", [user.userid]);
       const me = (await db.query('SELECT d.driverID, d.phone, d.vehicleType, d.availability FROM DeliveryDrivers d WHERE d.userID=$1', [user.userid]))[0];
       const profile = `<div class="card" style="margin-bottom:20px"><h3>${T('My profile', 'بياناتي')}</h3><p>${esc(user.name)} - ID ${user.userid} - ${T('Phone', 'التليفون')}: ${esc(me.phone)} - ${T('Vehicle', 'المركبة')}: <b>${c.vehicle(me.vehicletype)}</b> - ${me.availability ? `<span class="label green">${T('Available', 'متاح')}</span>` : `<span class="label red">${T('Busy', 'مشغول')}</span>`}</p></div>`;
+      const locForm = (o) => `<form method="post" action="${L('/driver/delivery/' + o.orderid + '/location')}" style="display:block;margin-bottom:6px"><select name="location">${LOCATIONS.map((x) => `<option value="${x[0]}"${o.currentlocation === x[0] ? ' selected' : ''}>${T(x[1], x[2])}</option>`).join('')}</select> <button class="button small grey" type="submit">${T('Update my location', 'حدّث مكاني')}</button></form>`;
       const btn = (id, act, cls, label) => `<form method="post" action="${L('/driver/delivery/' + id + '/' + act)}" style="display:inline"><button class="button small ${cls}" type="submit">${label}</button></form>`;
       const table = (rows, action, withCustomer) => rows.length ? `<div class="table-wrap"><table><tr><th>#</th><th>${T('Pickup (store)', 'الاستلام (المتجر)')}</th><th>${T('Deliver to', 'التوصيل إلى')}</th><th>${T('Collect', 'التحصيل')}</th><th></th></tr>` +
         rows.map((o) => `<tr><td>${o.orderid}</td><td>${esc(c.pick(o, 'name', 'namear'))}<br><span class="small-text">${esc(c.pick(o, 'location', 'locationar'))}</span></td><td>${esc(o.address)}${withCustomer ? `<br><span class="small-text">${esc(o.customer)} - ${esc(o.phone)}</span>` : ''}</td>
           <td>${o.method === 'CASH' && o.paystatus !== 'PAID' ? c.egp(o.total) + ' ' + T('cash', 'كاش') : T('Paid online', 'مدفوع أونلاين')}</td><td class="right">${action(o)}</td></tr>`).join('') + '</table></div>' : '<p class="small-text">-</p>';
       return page({ title: T('Deliveries', 'التوصيلات'), sub: T('Use cases: Receive Delivery Request, Pick Up Order, Confirm Delivery', 'حالات الاستخدام: استلام طلب توصيل، استلام الأوردر، تأكيد التوصيل'), active: 'deliveries', body: `${profile}
         <h2>${T('New requests', 'طلبات جديدة')} (${open.length})</h2>${table(open, (o) => btn(o.orderid, 'accept', 'green', T('Accept', 'قبول')), false)}
-        <h2 style="margin-top:24px">${T('My current deliveries', 'توصيلاتي الحالية')} (${mine.length})</h2>${table(mine, (o) => o.deliverystatus === 'ACCEPTED' ? btn(o.orderid, 'pickup', '', T('Pick up order', 'استلمت الأوردر')) : btn(o.orderid, 'deliver', 'green', T('Confirm delivery', 'تأكيد التوصيل')), true)}
+        <h2 style="margin-top:24px">${T('My current deliveries', 'توصيلاتي الحالية')} (${mine.length})</h2>${table(mine, (o) => locForm(o) + (o.deliverystatus === 'ACCEPTED' ? btn(o.orderid, 'pickup', '', T('Pick up order', 'استلمت الأوردر')) : btn(o.orderid, 'deliver', 'green', T('Confirm delivery', 'تأكيد التوصيل'))), true)}
         <h2 style="margin-top:24px">${T('Delivered', 'تم التوصيل')} (${done.length})</h2>${table(done, () => `<span class="label green">${c.status('DELIVERED')}</span>`, false)}` });
     }
     return send(res, 404, layout(c, { area: 'driver', title: T('Page not found', 'الصفحة مش موجودة'), body: '' }));
