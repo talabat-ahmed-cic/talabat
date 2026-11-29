@@ -2,10 +2,27 @@
 const db = require('./db');
 const { hashPassword } = require('./auth');
 
+// one-time tidy-up of an existing database (safe to run on every start: it only touches old test data)
+async function cleanup() {
+  try {
+    // test orders made while building the site (placed before 30 Nov 2026) on top of the 3 story orders 1040-1042
+    const old = "SELECT orderID FROM Orders WHERE orderID > 1042 AND orderDate < '2026-11-30 00:00:00'";
+    for (const t of ['Reviews', 'Deliveries', 'Payments', 'OrderItems']) await db.query(`DELETE FROM ${t} WHERE orderID IN (${old})`);
+    await db.query(`DELETE FROM Orders WHERE orderID IN (${old})`);
+    // supermarkets and pharmacies are not part of the diagrams (restaurants and menus only)
+    const shops = "SELECT restaurantID FROM Restaurants WHERE restaurantID IN (6,7,8,9) AND type IN ('Supermarket','Hypermarket','Pharmacy') AND NOT EXISTS (SELECT 1 FROM Orders o WHERE o.restaurantID=Restaurants.restaurantID)";
+    await db.query(`DELETE FROM MenuItems WHERE menuID IN (SELECT menuID FROM Menus WHERE restaurantID IN (${shops}))`);
+    await db.query(`DELETE FROM Menus WHERE restaurantID IN (${shops})`);
+    await db.query(`DELETE FROM Restaurants WHERE restaurantID IN (${shops})`);
+    await db.query("DELETE FROM Users WHERE userID IN (12,13,14,15) AND email LIKE '%@talabat.demo' AND NOT EXISTS (SELECT 1 FROM Restaurants r WHERE r.ownerID=Users.userID)");
+  } catch (e) { console.error('cleanup skipped:', e.message); }
+}
+
 async function seed() {
   if ((await db.query('SELECT COUNT(*) AS n FROM Users'))[0].n > 0) {
     // the admin password always follows the ADMIN_PASSWORD setting, so it can be changed later without touching the data
     if (process.env.ADMIN_PASSWORD) await db.query('UPDATE Users SET password=$1 WHERE userID=4', [hashPassword(process.env.ADMIN_PASSWORD)]);
+    await cleanup();
     return;
   }
   const pw = hashPassword('demo1234');
@@ -30,10 +47,6 @@ async function seed() {
     [3, 'Zooba', 'زوبا', 'Egyptian', 'مصري', 'Zamalek', 'الزمالك', 15, 'koshari', 'zooba'],
     [4, 'Kazaz', 'كزاز', 'Shawarma', 'شاورما', 'Nasr City', 'مدينة نصر', 12, 'shawarma', 'kazaz'],
     [5, "McDonald's", 'ماكدونالدز', 'Burgers', 'برجر', 'Maadi', 'المعادي', 18, 'burger', 'mcdonalds'],
-    [6, 'Carrefour', 'كارفور', 'Supermarket', 'سوبر ماركت', 'City Stars, Nasr City', 'سيتي ستارز، مدينة نصر', 25, 'market', 'carrefour'],
-    [7, 'Metro Market', 'مترو ماركت', 'Hypermarket', 'هايبر ماركت', 'Maadi', 'المعادي', 30, 'market', 'metro'],
-    [8, 'Seif Pharmacy', 'صيدلية سيف', 'Pharmacy', 'صيدلية', 'Heliopolis', 'مصر الجديدة', 15, 'pharmacy', 'seif'],
-    [9, 'El Ezaby Pharmacy', 'صيدلية العزبي', 'Pharmacy', 'صيدلية', 'Mohandessin', 'المهندسين', 15, 'pharmacy', 'ezaby']
   ];
   let uid = 7;
   for (const r of R) {
@@ -49,11 +62,7 @@ async function seed() {
     [6, 2, 'Original Recipe 2 pcs', 'قطعتين أوريجينال', 145, 1], [7, 2, 'Zinger Burger', 'زنجر برجر', 125, 1], [8, 2, 'French Fries', 'بطاطس مقلية', 40, 1],
     [9, 3, 'Koshari Bowl', 'طبق كشري', 75, 1], [10, 3, 'Hawawshi', 'حواوشي', 110, 1],
     [11, 4, 'Beef Shawarma Sandwich', 'ساندوتش شاورما لحم', 85, 1], [12, 4, 'Shawarma Plate', 'طبق شاورما', 165, 1],
-    [13, 5, 'Big Mac Meal', 'وجبة بيج ماك', 170, 1], [14, 5, 'McChicken', 'ماك تشيكن', 115, 1], [15, 5, 'Chicken Nuggets 9 pcs', 'ناجتس دجاج 9 قطع', 105, 1],
-    [16, 6, 'Fresh Milk 1L', 'لبن طازج 1 لتر', 40, 1], [17, 6, 'Eggs (30)', 'بيض (30 بيضة)', 135, 1], [18, 6, 'Rice 1 kg', 'أرز 1 كيلو', 38, 1], [19, 6, 'Bread Pack', 'عيش توست', 30, 1],
-    [20, 7, 'Cooking Oil 1.5L', 'زيت طعام 1.5 لتر', 95, 1], [21, 7, 'Pasta 400 g', 'مكرونة 400 جم', 14, 1], [22, 7, 'Tea Bags (100)', 'شاي أكياس (100)', 85, 1], [23, 7, 'Cheese 500 g', 'جبنة 500 جم', 90, 1],
-    [24, 8, 'Paracetamol 500 mg', 'باراسيتامول 500 مجم', 25, 1], [25, 8, 'Vitamin C', 'فيتامين سي', 85, 1], [26, 8, 'Hand Sanitizer', 'معقم يدين', 40, 1],
-    [27, 9, 'Baby Diapers', 'حفاضات أطفال', 180, 1], [28, 9, 'Face Wash', 'غسول وجه', 120, 1], [29, 9, 'Bandages', 'بلاستر جروح', 22, 1]
+    [13, 5, 'Big Mac Meal', 'وجبة بيج ماك', 170, 1], [14, 5, 'McChicken', 'ماك تشيكن', 115, 1], [15, 5, 'Chicken Nuggets 9 pcs', 'ناجتس دجاج 9 قطع', 105, 1]
   ];
   for (const i of I) await db.query('INSERT INTO MenuItems VALUES ($1,$2,$3,$4,$5,$6)', [i[0], i[1], i[2], i[3], i[4], !!i[5]]);
   await db.query("INSERT INTO PromoCodes VALUES ('WELCOME15',15,'2027-12-31')");

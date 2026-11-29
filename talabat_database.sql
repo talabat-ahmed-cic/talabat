@@ -95,11 +95,7 @@ INSERT INTO Users (userID, name, email, password) VALUES
 (8,N'KFC Manager','kfc@talabat.demo','demo1234'),
 (9,N'Zooba Manager','zooba@talabat.demo','demo1234'),
 (10,N'Kazaz Manager','kazaz@talabat.demo','demo1234'),
-(11,N'McDonald''s Manager','mcdonalds@talabat.demo','demo1234'),
-(12,N'Carrefour Manager','carrefour@talabat.demo','demo1234'),
-(13,N'Metro Market Manager','metro@talabat.demo','demo1234'),
-(14,N'Seif Pharmacy Manager','seif@talabat.demo','demo1234'),
-(15,N'El Ezaby Pharmacy Manager','ezaby@talabat.demo','demo1234');
+(11,N'McDonald''s Manager','mcdonalds@talabat.demo','demo1234');
 
 INSERT INTO Customers VALUES (1,N'12 El Nasr Street, Nasr City, Cairo','01206969574'),(2,N'8 Road 9, Maadi, Cairo','01112223344'),(3,N'21 Gameat El Dowal, Mohandessin','01223334455');
 INSERT INTO Admins VALUES (4,1);
@@ -110,12 +106,8 @@ INSERT INTO Restaurants VALUES
 (2,N'KFC',N'كنتاكي',N'Fried Chicken',N'دجاج مقلي',N'Heliopolis',N'مصر الجديدة',18,'chicken',8),
 (3,N'Zooba',N'زوبا',N'Egyptian',N'مصري',N'Zamalek',N'الزمالك',15,'koshari',9),
 (4,N'Kazaz',N'كزاز',N'Shawarma',N'شاورما',N'Nasr City',N'مدينة نصر',12,'shawarma',10),
-(5,N'McDonald''s',N'ماكدونالدز',N'Burgers',N'برجر',N'Maadi',N'المعادي',18,'burger',11),
-(6,N'Carrefour',N'كارفور',N'Supermarket',N'سوبر ماركت',N'City Stars, Nasr City',N'سيتي ستارز، مدينة نصر',25,'market',12),
-(7,N'Metro Market',N'مترو ماركت',N'Hypermarket',N'هايبر ماركت',N'Maadi',N'المعادي',30,'market',13),
-(8,N'Seif Pharmacy',N'صيدلية سيف',N'Pharmacy',N'صيدلية',N'Heliopolis',N'مصر الجديدة',15,'pharmacy',14),
-(9,N'El Ezaby Pharmacy',N'صيدلية العزبي',N'Pharmacy',N'صيدلية',N'Mohandessin',N'المهندسين',15,'pharmacy',15);
-INSERT INTO Menus VALUES (1,1,'2026-11-01'),(2,2,'2026-11-01'),(3,3,'2026-11-01'),(4,4,'2026-11-01'),(5,5,'2026-11-01'),(6,6,'2026-11-01'),(7,7,'2026-11-01'),(8,8,'2026-11-01'),(9,9,'2026-11-01');
+(5,N'McDonald''s',N'ماكدونالدز',N'Burgers',N'برجر',N'Maadi',N'المعادي',18,'burger',11);
+INSERT INTO Menus VALUES (1,1,'2026-11-01'),(2,2,'2026-11-01'),(3,3,'2026-11-01'),(4,4,'2026-11-01'),(5,5,'2026-11-01');
 INSERT INTO MenuItems VALUES
 (1,1,N'Margherita Pizza',N'بيتزا مارجريتا',165,1),
 (2,1,N'Pepperoni Pizza',N'بيتزا بيبروني',195,1),
@@ -131,21 +123,7 @@ INSERT INTO MenuItems VALUES
 (12,4,N'Shawarma Plate',N'طبق شاورما',165,1),
 (13,5,N'Big Mac Meal',N'وجبة بيج ماك',170,1),
 (14,5,N'McChicken',N'ماك تشيكن',115,1),
-(15,5,N'Chicken Nuggets 9 pcs',N'ناجتس دجاج 9 قطع',105,1),
-(16,6,N'Fresh Milk 1L',N'لبن طازج 1 لتر',40,1),
-(17,6,N'Eggs (30)',N'بيض (30 بيضة)',135,1),
-(18,6,N'Rice 1 kg',N'أرز 1 كيلو',38,1),
-(19,6,N'Bread Pack',N'عيش توست',30,1),
-(20,7,N'Cooking Oil 1.5L',N'زيت طعام 1.5 لتر',95,1),
-(21,7,N'Pasta 400 g',N'مكرونة 400 جم',14,1),
-(22,7,N'Tea Bags (100)',N'شاي أكياس (100)',85,1),
-(23,7,N'Cheese 500 g',N'جبنة 500 جم',90,1),
-(24,8,N'Paracetamol 500 mg',N'باراسيتامول 500 مجم',25,1),
-(25,8,N'Vitamin C',N'فيتامين سي',85,1),
-(26,8,N'Hand Sanitizer',N'معقم يدين',40,1),
-(27,9,N'Baby Diapers',N'حفاضات أطفال',180,1),
-(28,9,N'Face Wash',N'غسول وجه',120,1),
-(29,9,N'Bandages',N'بلاستر جروح',22,1);
+(15,5,N'Chicken Nuggets 9 pcs',N'ناجتس دجاج 9 قطع',105,1);
 INSERT INTO PromoCodes VALUES ('WELCOME15',15,'2027-12-31'),('SAVE10',10,'2027-06-30');
 /* orders 1040 (cancelled), 1041 (delivered), 1042 (the story order, on the way) */
 SET IDENTITY_INSERT Orders ON;

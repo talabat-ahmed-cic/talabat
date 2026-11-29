@@ -132,7 +132,7 @@ async function handle(req, res) {
 
   // restaurant sign-up (public). The admin must approve it before the restaurant is shown to customers.
   if (area === 'RESTAURANT' && sub === '/register') {
-    const TYPES = [['Restaurant', 'مطعم', 'burger'], ['Fast food', 'وجبات سريعة', 'burger'], ['Pizza', 'بيتزا', 'pizza'], ['Chicken', 'فراخ', 'chicken'], ['Egyptian food', 'أكل مصري', 'koshari'], ['Shawarma', 'شاورما', 'shawarma'], ['Supermarket', 'سوبر ماركت', 'market'], ['Pharmacy', 'صيدلية', 'pharmacy']];
+    const TYPES = [['Restaurant', 'مطعم', 'burger'], ['Fast food', 'وجبات سريعة', 'burger'], ['Pizza', 'بيتزا', 'pizza'], ['Chicken', 'فراخ', 'chicken'], ['Egyptian food', 'أكل مصري', 'koshari'], ['Shawarma', 'شاورما', 'shawarma']];
     const form = (err, b) => send(res, 200, layout(c, { area: 'restaurant', title: T('Restaurant sign-up', 'تسجيل مطعم'), notice: err ? { bad: true, text: esc(err) } : null, body: `<p class="small-text">${T('Use case: Register (restaurant owner)', 'حالة الاستخدام: تسجيل (صاحب مطعم)')}</p>
       <form class="box" method="post" action="${L('/restaurant/register')}" style="max-width:480px">
         <div class="field"><label>${T('Owner name', 'اسم صاحب المطعم')}</label><input type="text" name="owner" required value="${esc(b.owner)}"></div>
@@ -201,13 +201,13 @@ async function handle(req, res) {
       const list = all.filter((r) => (!type || r.type === type) && (!q || (r.name + r.namear + r.type + r.typear).toLowerCase().includes(q)));
       const chips = `<a class="label${type ? '' : ' accent'}" href="${L('/')}">${T('All', 'الكل')}</a> ` + types.map(([k, v]) => `<a class="label${type === k ? ' accent' : ''}" href="${L('/')}?type=${encodeURIComponent(k)}">${esc(v)}</a>`).join(' ');
       const cards = list.map((r) => `<a class="card link restaurant-card" href="${L('/store/' + r.restaurantid)}">
-        <img class="picture" src="/images/${r.image}.${['market', 'pharmacy'].includes(r.image) ? 'svg' : 'jpg'}" alt="${esc(c.pick(r, 'name', 'namear'))}">
+        <img class="picture" src="/images/${r.image}.jpg" alt="${esc(c.pick(r, 'name', 'namear'))}">
         <h3>${esc(c.pick(r, 'name', 'namear'))}</h3>
         <p class="small-text">${esc(c.pick(r, 'type', 'typear'))} - ${esc(c.pick(r, 'location', 'locationar'))}</p>
         <p><span class="rating">&#9733; ${r.rating ? Number(r.rating).toFixed(1) : T('New', 'جديد')}</span> &nbsp; ${T('Delivery', 'التوصيل')} ${c.egp(r.deliveryfee)}</p></a>`).join('');
       const hero = `<section class="banner" style="background-image: linear-gradient(90deg, rgba(10,87,80,.95) 35%, rgba(15,118,110,.55)), url('/images/burger.jpg');"><div class="container">
         <h1>${T('Order anything in Cairo', 'اطلب أي حاجة في القاهرة')}</h1>
-        <p>${T('Restaurants, supermarkets, pharmacies and more, delivered to your door.', 'مطاعم وسوبر ماركت وصيدليات وأكتر، توصيل لحد بيتك.')}</p>
+        <p>${T('Your favourite restaurants, delivered to your door.', 'مطاعمك المفضلة، توصيل لحد بيتك.')}</p>
         ${user ? '' : `<a class="button" href="${L('/register')}">${T('Create an account', 'اعمل حساب')}</a>`}</div></section>`;
       return page({ title: T('Stores', 'المتاجر'), hero, active: 'home', body: `
         <h2 style="margin-top:10px">${T('Stores', 'المتاجر')}</h2>
@@ -356,7 +356,7 @@ async function handle(req, res) {
             await q("UPDATE Orders SET status='CANCELLED' WHERE orderID=$1 AND status='PLACED'", [id]);
             await q("UPDATE Payments SET status='REFUNDED' WHERE orderID=$1 AND status='PAID'", [id]);
           });
-          return redirect(res, L('/order/' + id));
+          return redirect(res, L('/order/' + id) + '?cancelled=1');
         }
         return page({ title: T('Cancel order', 'إلغاء الطلب') + ' #' + id, active: 'orders', body: `<p class="small-text">${T('Use case: Cancel Order', 'حالة الاستخدام: إلغاء الطلب')}</p><div class="card"><p>${T('You can cancel only while the order is just placed. Paid orders are refunded.', 'تقدر تلغي بس وقت ما الطلب يكون لسه متقدم. الطلبات المدفوعة بتتسترد.')}</p>
           <form method="post" action="${L('/order/' + id + '/cancel')}"><button class="button red" type="submit">${T('Yes, cancel my order', 'أيوه، إلغي الطلب')}</button> <a class="button grey" href="${L('/order/' + id)}">${T('No, keep it', 'لأ، سيبه')}</a></form></div>` });
@@ -382,8 +382,9 @@ async function handle(req, res) {
       const msg = { PLACED: T('Waiting for the restaurant to accept your order.', 'في انتظار قبول المطعم لطلبك.'), CONFIRMED: T('The restaurant accepted your order.', 'المطعم قبل طلبك.'), PREPARING: T('The restaurant is preparing your order.', 'المطعم بيحضّر طلبك.'), OUT_FOR_DELIVERY: T('Your driver is on the way.', 'السائق في الطريق ليك.'), DELIVERED: T('Your order was delivered. Enjoy!', 'تم توصيل طلبك. بالهنا!'), CANCELLED: T('This order was cancelled.', 'الطلب ده اتلغى.') }[o.status];
       const items = await db.query('SELECT oi.quantity, oi.unitPrice, mi.name, mi.nameAr FROM OrderItems oi JOIN MenuItems mi ON mi.itemID=oi.itemID WHERE oi.orderID=$1', [id]);
       return page({ title: T('Order', 'الطلب') + ' #' + id, sub: c.pick(o, 'name', 'namear') + ' - ' + T('Total', 'الإجمالي') + ' ' + c.egp(o.total), active: 'orders',
-        notice: url.searchParams.get('new') ? { text: T('Payment successful. Your order was placed. Thank you!', 'تم الدفع بنجاح. تم تقديم طلبك. شكراً!') } : url.searchParams.get('rated') ? { text: T('Thanks for your review.', 'شكراً على تقييمك.') } : null,
+        notice: url.searchParams.get('new') ? { text: T('Payment successful. Your order was placed. Thank you!', 'تم الدفع بنجاح. تم تقديم طلبك. شكراً!') } : url.searchParams.get('cancelled') ? { text: T('Refund confirmation: your order was cancelled and the payment status is now Refunded (if you paid by Visa). Amount: ', 'تأكيد الاسترداد: تم إلغاء طلبك وحالة الدفع بقت مُسترد (لو دفعت بالفيزا). المبلغ: ') + c.egp(o.total) } : url.searchParams.get('rated') ? { text: T('Thanks for your review.', 'شكراً على تقييمك.') } : null,
         body: `<p class="small-text">${T('Use case: Track Order', 'حالة الاستخدام: تتبع الطلب')}</p><div class="card">${strip}<p><b>${msg}</b></p>
+          ${o.status !== 'CANCELLED' ? `<p>${T('Driver status', 'حالة السائق')}: <b>${({ ACCEPTED: T('Driver accepted, heading to the restaurant', 'السائق قبل الطلب وفي طريقه للمطعم'), ON_THE_WAY: T('Driver is on the way to you', 'السائق في الطريق ليك'), DELIVERED: T('Delivered', 'تم التوصيل') })[d && d.deliverystatus] || T('Waiting for a driver', 'في انتظار سائق')}</b></p>` : ''}
           ${d && d.drivername && o.status !== 'CANCELLED' ? `<p>${T('Driver', 'السائق')}: <b>${esc(d.drivername)}</b></p>` : ''}
           <p class="small-text">${T('Delivery address', 'عنوان التوصيل')}: ${esc(d ? d.address : '')} &nbsp; | &nbsp; ${T('Payment', 'الدفع')}: ${pay.method === 'CARD' ? T('Visa ending ', 'فيزا تنتهي بـ ') + esc(pay.cardlast4) : T('Cash on delivery', 'كاش عند الاستلام')} - ${c.status(pay.status)}</p>
           ${o.status === 'PLACED' ? `<a class="button red small" href="${L('/order/' + id + '/cancel')}">${T('Cancel order', 'إلغاء الطلب')}</a>` : ''}
