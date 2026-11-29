@@ -79,15 +79,16 @@ ${o.body}
 function loginPage(c, area, o) {
   const T = c.T, L = c.link;
   const base = { customer: '', restaurant: '/restaurant', driver: '/driver', admin: '/admin' }[area];
-  const titles = { customer: T('Customer login', 'دخول العميل'), restaurant: T('Restaurant login', 'دخول المطعم'), driver: T('Driver login', 'دخول السائق'), admin: T('Admin login', 'دخول المسؤول') };
-  const demo = o.demo ? `<div class="notice"><b>${T('Demo account', 'حساب تجريبي')}</b><br>${T('User ID', 'رقم المستخدم')}: <b>${o.demo.id}</b> &nbsp; ${T('Password', 'كلمة المرور')}: <b>${esc(o.demo.pw)}</b> &nbsp; (${esc(o.demo.name)})</div>` : '';
+  const titles = { customer: T('Login', 'تسجيل الدخول'), restaurant: T('Restaurant login', 'دخول المطعم'), driver: T('Driver login', 'دخول السائق'), admin: T('Admin login', 'دخول المسؤول') };
+  const roleName = { CUSTOMER: T('Customer', 'عميل'), RESTAURANT: T('Restaurant', 'مطعم'), DRIVER: T('Driver', 'سائق'), ADMIN: T('Admin', 'مسؤول') };
+  const demo = o.demo && o.demo.length ? `<div class="notice"><b>${T('Demo accounts', 'حسابات تجريبية')}</b> (${T('same password for all', 'نفس كلمة المرور للكل')}: <b>demo1234</b>)<br>${o.demo.map((d) => `${roleName[d.role]}: <b>${d.id}</b> (${esc(d.name)})`).join('<br>')}</div>` : '';
   const body = `${demo}
 <form class="box" method="post" action="${L(base + '/login')}" style="max-width:420px">
   <input type="hidden" name="next" value="${esc(o.next || '')}">
   <div class="field"><label for="uid">${T('User ID', 'رقم المستخدم')}</label><input type="number" id="uid" name="uid" required value="${esc(o.uid || '')}"></div>
   <div class="field"><label for="pw">${T('Password', 'كلمة المرور')}</label><input type="password" id="pw" name="pw" required></div>
   <button class="button" type="submit">${T('Login', 'دخول')}</button>
-  ${area === 'driver' ? `<p class="small-text" style="margin-top:12px">${T('New driver?', 'سائق جديد؟')} <a href="${L('/driver/register')}"><u>${T('Sign up', 'سجّل')}</u></a></p>` : ''}${area === 'customer' ? `<p class="small-text" style="margin-top:12px">${T('New here?', 'جديد هنا؟')} <a href="${L('/register')}"><u>${T('Register', 'سجّل حساب')}</u></a></p>` : ''}
+  <p class="small-text" style="margin-top:12px">${T('New here?', 'جديد هنا؟')} <a href="${L('/register')}"><u>${T('Register', 'سجّل حساب')}</u></a> &nbsp;|&nbsp; ${T('New driver?', 'سائق جديد؟')} <a href="${L('/driver/register')}"><u>${T('Sign up', 'سجّل')}</u></a></p>
 </form>`;
   return layout(c, { area, title: titles[area], body, notice: o.error ? { bad: true, text: esc(o.error) } : null, active: 'login' });
 }

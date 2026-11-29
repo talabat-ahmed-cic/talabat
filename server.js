@@ -95,9 +95,17 @@ async function handle(req, res) {
 
   // ----- login / logout (same code for the four areas) -----
   if (sub === '/login') {
+    // one login page for everybody: the role of the User ID decides which area opens
+    if (area !== 'CUSTOMER' && req.method === 'GET') return redirect(res, L('/login') + (url.search || ''));
     const demoOn = !DEMO_KEY || url.searchParams.get('demo') === DEMO_KEY;
-    const demoU = demoOn ? (await db.query('SELECT name FROM Users WHERE userID=$1', [DEMO_ACCOUNTS[area]]))[0] : null;
-    const demo = demoU && !(area === 'ADMIN' && process.env.ADMIN_PASSWORD) ? { id: DEMO_ACCOUNTS[area], pw: 'demo1234', name: demoU.name } : null;
+    const demo = [];
+    if (demoOn) {
+      for (const r of ['CUSTOMER', 'RESTAURANT', 'DRIVER', 'ADMIN']) {
+        if (r === 'ADMIN' && process.env.ADMIN_PASSWORD) continue;
+        const du = (await db.query('SELECT name FROM Users WHERE userID=$1', [DEMO_ACCOUNTS[r]]))[0];
+        if (du) demo.push({ role: r, id: DEMO_ACCOUNTS[r], pw: 'demo1234', name: du.name });
+      }
+    }
     const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress || '';
     if (req.method === 'POST') {
       const id = Number(body.uid);
@@ -105,22 +113,22 @@ async function handle(req, res) {
       const u = id ? (await db.query('SELECT userID, password FROM Users WHERE userID=$1', [id]))[0] : null;
       if (u && checkPassword(body.pw || '', u.password)) {
         const role = await roleOf(id);
-        if (role === area) {
-          const next = body.next && body.next.startsWith('/') && !body.next.startsWith('//') && body.next.startsWith(AREA_BASE[area] || '/') ? body.next : L(AREA_BASE[area] || '/');
-          return redirect(res, next, cookieStr(COOKIE[area], makeSession(id), secure, 8 * 3600));
+        if (role) {
+          const base = AREA_BASE[role];
+          const next = body.next && body.next.startsWith('/') && !body.next.startsWith('//') && !body.next.startsWith('/ar') && (base ? body.next.startsWith(base) : !/^\/(restaurant|driver|admin)/.test(body.next)) ? body.next : L(base || '/');
+          return redirect(res, next, cookieStr(COOKIE[role], makeSession(id), secure, 8 * 3600));
         }
         const pending = (await db.query('SELECT 1 AS x FROM DeliveryDrivers WHERE userID=$1 AND approved=FALSE', [id])).length;
         (failures[ip] = failures[ip] || []).push(Date.now());
-        if (pending) return send(res, 403, loginPage(c, lowerArea, { demo, error: T('Your driver account is waiting for admin approval.', 'حساب السائق بتاعك في انتظار موافقة المسؤول.') }));
-        const where = { CUSTOMER: ['the customer page (main login)', 'صفحة العميل (تسجيل الدخول الرئيسي)'], RESTAURANT: ['the restaurant portal: /restaurant/login', 'بوابة المطعم: /restaurant/login'], DRIVER: ['the driver portal: /driver/login', 'بوابة السائق: /driver/login'], ADMIN: ['the admin portal: /admin/login', 'بوابة الأدمن: /admin/login'] }[role] || ['another portal', 'بوابة تانية'];
-        return send(res, 403, loginPage(c, lowerArea, { demo, error: T('This ID belongs to ' + where[0] + '. Please log in there.', 'رقم المستخدم ده تابع ل' + where[1] + '. ادخل من هناك.') }));
+        if (pending) return send(res, 403, loginPage(c, 'customer', { demo, error: T('Your driver account is waiting for admin approval.', 'حساب السائق بتاعك في انتظار موافقة المسؤول.') }));
+        return send(res, 403, loginPage(c, 'customer', { demo, error: T('This account has no access.', 'الحساب ده ملوش صلاحية.') }));
       }
       (failures[ip] = failures[ip] || []).push(Date.now());
-      return send(res, 401, loginPage(c, lowerArea, { demo, uid: body.uid, error: T('Wrong User ID or password.', 'رقم المستخدم أو كلمة المرور غلط.') }));
+      return send(res, 401, loginPage(c, 'customer', { demo, uid: body.uid, error: T('Wrong User ID or password.', 'رقم المستخدم أو كلمة المرور غلط.') }));
     }
-    return send(res, 200, loginPage(c, lowerArea, { demo, next: url.searchParams.get('next') }));
+    return send(res, 200, loginPage(c, 'customer', { demo, next: url.searchParams.get('next') }));
   }
-  if (sub === '/logout' && req.method === 'POST') return redirect(res, L(AREA_BASE[area] ? AREA_BASE[area] + '/login' : '/'), cookieStr(COOKIE[area], '', secure, 0));
+  if (sub === '/logout' && req.method === 'POST') return redirect(res, L(area === 'CUSTOMER' ? '/' : '/login'), cookieStr(COOKIE[area], '', secure, 0));
 
   // driver sign-up (public): name, phone, national ID. The admin must approve before the driver can log in.
   if (area === 'DRIVER' && sub === '/register') {
