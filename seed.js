@@ -2,19 +2,12 @@
 const db = require('./db');
 const { hashPassword } = require('./auth');
 
-// one-time tidy-up of an existing database (safe to run on every start: it only touches old test data)
+// remove two test orders made while testing the live site (fixed ids, never reused, so real orders are never touched)
 async function cleanup() {
   try {
-    // test orders made while building the site (placed before 30 Nov 2026) on top of the 3 story orders 1040-1042
-    const old = "SELECT orderID FROM Orders WHERE orderID > 1042 AND orderDate < '2026-11-30 00:00:00'";
-    for (const t of ['Reviews', 'Deliveries', 'Payments', 'OrderItems']) await db.query(`DELETE FROM ${t} WHERE orderID IN (${old})`);
-    await db.query(`DELETE FROM Orders WHERE orderID IN (${old})`);
-    // supermarkets and pharmacies are not part of the diagrams (restaurants and menus only)
-    const shops = "SELECT restaurantID FROM Restaurants WHERE restaurantID IN (6,7,8,9) AND type IN ('Supermarket','Hypermarket','Pharmacy') AND NOT EXISTS (SELECT 1 FROM Orders o WHERE o.restaurantID=Restaurants.restaurantID)";
-    await db.query(`DELETE FROM MenuItems WHERE menuID IN (SELECT menuID FROM Menus WHERE restaurantID IN (${shops}))`);
-    await db.query(`DELETE FROM Menus WHERE restaurantID IN (${shops})`);
-    await db.query(`DELETE FROM Restaurants WHERE restaurantID IN (${shops})`);
-    await db.query("DELETE FROM Users WHERE userID IN (12,13,14,15) AND email LIKE '%@talabat.demo' AND NOT EXISTS (SELECT 1 FROM Restaurants r WHERE r.ownerID=Users.userID)");
+    const old = '(1051, 1052)';
+    for (const t of ['Reviews', 'Deliveries', 'Payments', 'OrderItems']) await db.query(`DELETE FROM ${t} WHERE orderID IN ${old}`);
+    await db.query(`DELETE FROM Orders WHERE orderID IN ${old}`);
   } catch (e) { console.error('cleanup skipped:', e.message); }
 }
 
@@ -26,7 +19,8 @@ async function seed() {
     return;
   }
   const pw = hashPassword('demo1234');
-  const adminPw = hashPassword(process.env.ADMIN_PASSWORD || 'demo1234');
+  // on a real host (DATABASE_URL set) without ADMIN_PASSWORD the admin gets a random password nobody knows; locally it is demo1234
+  const adminPw = hashPassword(process.env.ADMIN_PASSWORD || (process.env.DATABASE_URL ? require('crypto').randomBytes(24).toString('hex') : 'demo1234'));
   const U = (id, name, email, p) => db.query('INSERT INTO Users VALUES ($1,$2,$3,$4)', [id, name, email, p || pw]);
   await U(1, 'Ahmed Magdy', 'ahmed@talabat.demo');
   await U(2, 'Salma Youssef', 'salma@talabat.demo');
@@ -84,7 +78,7 @@ async function seed() {
     [o41, 6, '8 Road 9, Maadi, Cairo', 'DELIVERED', '2026-11-28 20:26', '2026-11-28 20:30', '2026-11-28 20:48'],
     [o42, 5, '12 El Nasr Street, Nasr City, Cairo', 'ON_THE_WAY', '2026-11-29 19:42', '2026-11-29 19:44', null]
   ];
-  for (const d of D) await db.query('INSERT INTO Deliveries VALUES ($1,$2,$3,$4,$5,$6,$7,$8)', [await nid('delivery_seq'), ...d]);
+  for (const d of D) await db.query('INSERT INTO Deliveries (deliveryID, orderID, driverID, address, deliveryStatus, acceptedAt, pickedUpAt, deliveredAt) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)', [await nid('delivery_seq'), ...d]);
   await db.query('INSERT INTO Reviews VALUES ($1,$2,2,5,$3)', [await nid('review_seq'), o41, 'Hot and fast']);
 }
 module.exports = { seed };

@@ -104,12 +104,13 @@ async function handle(req, res) {
     const demo = [];
     if (demoOn) {
       for (const r of ['CUSTOMER', 'RESTAURANT', 'DRIVER', 'ADMIN']) {
-        if (r === 'ADMIN' && process.env.ADMIN_PASSWORD) continue;
+        if (r === 'ADMIN' && (process.env.ADMIN_PASSWORD || process.env.DATABASE_URL)) continue; // never show an admin password on a real host
         const du = (await db.query('SELECT name FROM Users WHERE userID=$1', [DEMO_ACCOUNTS[r]]))[0];
         if (du) demo.push({ role: r, id: DEMO_ACCOUNTS[r], pw: 'demo1234', name: du.name });
       }
     }
-    const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress || '';
+    // the host's proxy sets cf-connecting-ip itself; otherwise take the LAST x-forwarded-for entry (the first one can be faked by the client)
+    const ip = req.headers['cf-connecting-ip'] || String(req.headers['x-forwarded-for'] || '').split(',').pop().trim() || req.socket.remoteAddress || '';
     if (req.method === 'POST') {
       const id = Number(body.uid);
       if (tooMany(ip)) return send(res, 429, layout(c, { area: lowerArea, title: T('Too many tries', 'محاولات كثيرة'), body: `<p>${T('Please wait 10 minutes and try again.', 'من فضلك انتظر 10 دقائق وحاول مرة تانية.')}</p>` }));
@@ -118,7 +119,7 @@ async function handle(req, res) {
         const role = await roleOf(id);
         if (role) {
           const base = AREA_BASE[role];
-          const next = body.next && body.next.startsWith('/') && !body.next.startsWith('//') && !body.next.startsWith('/ar') && (base ? body.next.startsWith(base) : !/^\/(restaurant|driver|admin)/.test(body.next)) ? body.next : L(base || '/');
+          const next = body.next && body.next.startsWith('/') && !body.next.startsWith('//') && !/[\\\x00-\x1f]/.test(body.next) && !body.next.startsWith('/ar') && (base ? body.next.startsWith(base) : !/^\/(restaurant|driver|admin)/.test(body.next)) ? body.next : L(base || '/');
           return redirect(res, next, cookieStr(COOKIE[role], makeSession(id), secure, 8 * 3600));
         }
         const pending = (await db.query('SELECT 1 AS x FROM DeliveryDrivers WHERE userID=$1 AND approved=FALSE UNION SELECT 1 AS x FROM Restaurants WHERE ownerID=$1 AND approved=FALSE', [id])).length;
@@ -380,7 +381,7 @@ async function handle(req, res) {
       const stages = ['PLACED', 'CONFIRMED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED'], at = stages.indexOf(o.status);
       const strip = o.status === 'CANCELLED' ? '' : `<div class="progress">${stages.map((s, i) => `<div class="${i < at || o.status === 'DELIVERED' ? 'done' : i === at ? 'now' : ''}">${c.status(s)}</div>`).join('')}</div>`;
       const ups = [[o.orderdate, T('Order placed', 'تم تقديم الطلب')], [o.acceptedat, T('The restaurant accepted your order', 'المطعم قبل طلبك')], [o.preparingat, T('The restaurant started preparing your order', 'المطعم بدأ يحضّر طلبك')],
-        [o.readyat, T('Your order is ready for pickup', 'طلبك جاهز للاستلام')], [d && d.acceptedat, d && d.drivername ? T('Driver ', 'السائق ') + d.drivername + T(' accepted your delivery', ' قبل توصيل طلبك') : ''],
+        [o.readyat, T('Your order is ready for pickup', 'طلبك جاهز للاستلام')], [d && d.acceptedat, d && d.drivername ? T('Driver ', 'السائق ') + esc(d.drivername) + T(' accepted your delivery', ' قبل توصيل طلبك') : ''],
         [d && d.pickedupat, T('The driver picked up your order', 'السائق استلم طلبك')], [d && d.deliveredat, T('Your order was delivered', 'تم توصيل طلبك')]].filter((x) => x[0]).reverse();
       const msg = { PLACED: T('Waiting for the restaurant to accept your order.', 'في انتظار قبول المطعم لطلبك.'), CONFIRMED: T('The restaurant accepted your order.', 'المطعم قبل طلبك.'), PREPARING: T('The restaurant is preparing your order.', 'المطعم بيحضّر طلبك.'), OUT_FOR_DELIVERY: T('Your driver is on the way.', 'السائق في الطريق ليك.'), DELIVERED: T('Your order was delivered. Enjoy!', 'تم توصيل طلبك. بالهنا!'), CANCELLED: T('This order was cancelled.', 'الطلب ده اتلغى.') }[o.status];
       const items = await db.query('SELECT oi.quantity, oi.unitPrice, mi.name, mi.nameAr FROM OrderItems oi JOIN MenuItems mi ON mi.itemID=oi.itemID WHERE oi.orderID=$1', [id]);
@@ -529,10 +530,6 @@ async function handle(req, res) {
     let am;
     if ((am = /^\/driver\/(\d+)\/approve$/.exec(sub)) && req.method === 'POST') {
       await db.query('UPDATE DeliveryDrivers SET approved=TRUE WHERE userID=$1', [Number(am[1])]);
-      return redirect(res, L('/admin'));
-    }
-    if ((am = /^\/restaurant\/(\d+)\/approve$/.exec(sub)) && req.method === 'POST') {
-      await db.query('UPDATE Restaurants SET approved=TRUE WHERE restaurantID=$1', [Number(am[1])]);
       return redirect(res, L('/admin'));
     }
     if ((am = /^\/restaurant\/(\d+)\/approve$/.exec(sub)) && req.method === 'POST') {
