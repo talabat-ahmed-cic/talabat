@@ -302,10 +302,12 @@ async function handle(req, res) {
           <div class="field"><label for="promo">${T('Promo code', 'كود الخصم')}</label><input type="text" id="promo" name="promo" value="${esc(code)}" placeholder="WELCOME15"></div>
           <button class="button grey small" name="action" value="apply" type="submit">${T('Apply promo', 'طبّق الكود')}</button>
           <div class="field" style="margin-top:16px"><label>${T('Payment method', 'طريقة الدفع')}</label>${mth('CARD', 'Visa card', 'كارت فيزا', body.method !== 'CASH')}${mth('CASH', 'Cash on delivery', 'كاش عند الاستلام', body.method === 'CASH')}</div>
+          <div id="cardbox"${body.method === 'CASH' ? ' style="display:none"' : ''}>
           <div class="notice bad"><b>${T('DEMO ONLY', 'تجربة فقط')}</b> - ${T('no real payment is made. Do not enter a real card. Only the last 4 digits are saved; the full number and CVV are never stored.', 'مفيش دفع حقيقي. متدخلش كارت حقيقي. بيتحفظ آخر 4 أرقام بس، والرقم الكامل والـ CVV مبيتخزنوش.')}</div>
           <div class="field"><label>${T('Visa card number (use 4242 4242 4242 4242)', 'رقم الفيزا (استخدم 4242 4242 4242 4242)')}</label><input type="text" name="card" inputmode="numeric" autocomplete="off" placeholder="4242 4242 4242 4242"></div>
           <div class="row-2"><div class="field"><label>${T('Expiry (MM/YY)', 'الانتهاء (شهر/سنة)')}</label><input type="text" autocomplete="off" placeholder="12/29"></div><div class="field"><label>CVV</label><input type="text" autocomplete="off" placeholder="123" maxlength="4"></div></div>
-          <p class="small-text">${T('Cash on delivery: leave the card fields empty.', 'كاش عند الاستلام: سيب خانات الكارت فاضية.')}</p>
+          </div>
+          <script>(function(){var b=document.getElementById('cardbox'),r=document.getElementsByName('method');function f(){var v='CARD';for(var i=0;i<r.length;i++)if(r[i].checked)v=r[i].value;b.style.display=v==='CARD'?'':'none';}for(var i=0;i<r.length;i++)r[i].addEventListener('change',f);f();})();</script>
           <button class="button" name="action" value="place" type="submit">${T('Place order', 'أكّد الطلب')} - ${c.egp(total)}</button></form></div>
           <div class="summary-box"><h2>${T('Order summary', 'ملخص الطلب')}</h2>${summary}</div></div>` });
     }
