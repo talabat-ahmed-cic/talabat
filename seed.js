@@ -28,7 +28,7 @@ async function seed() {
   await U(4, 'Nour Hassan', 'admin@talabat.demo', adminPw);
   await U(5, 'Karim Fouad', 'karim@talabat.demo');
   await U(6, 'Mostafa Adel', 'mostafa@talabat.demo');
-  const C = [[1, '12 El Nasr Street, Nasr City, Cairo', '01206969574'], [2, '8 Road 9, Maadi, Cairo', '01112223344'], [3, '21 Gameat El Dowal, Mohandessin', '01223334455']];
+  const C = [[1, '12 El Nasr Street, Nasr City, Cairo', '01000000000'], [2, '8 Road 9, Maadi, Cairo', '01112223344'], [3, '21 Gameat El Dowal, Mohandessin', '01223334455']];
   for (const c of C) await db.query('INSERT INTO Customers VALUES ($1,$2,$3)', c);
   await db.query('INSERT INTO Admins VALUES (4,1)');
   await db.query('INSERT INTO DeliveryDrivers VALUES (5,1,FALSE,\'01001112233\',\'29801011234567\',\'MOTORBIKE\',TRUE)');
