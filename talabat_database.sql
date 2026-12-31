@@ -99,7 +99,7 @@ INSERT INTO Users (userID, name, email, password) VALUES
 (10,N'Kazaz Manager','kazaz@talabat.demo','demo1234'),
 (11,N'McDonald''s Manager','mcdonalds@talabat.demo','demo1234');
 
-INSERT INTO Customers VALUES (1,N'12 El Nasr Street, Nasr City, Cairo','01206969574'),(2,N'8 Road 9, Maadi, Cairo','01112223344'),(3,N'21 Gameat El Dowal, Mohandessin','01223334455');
+INSERT INTO Customers VALUES (1,N'12 El Nasr Street, Nasr City, Cairo','01000000000'),(2,N'8 Road 9, Maadi, Cairo','01112223344'),(3,N'21 Gameat El Dowal, Mohandessin','01223334455');
 INSERT INTO Admins VALUES (4,1);
 INSERT INTO DeliveryDrivers VALUES (5,1,0,'01001112233','29801011234567','MOTORBIKE',1),(6,2,1,'01155667788','29905051234568','BICYCLE',1);
 
